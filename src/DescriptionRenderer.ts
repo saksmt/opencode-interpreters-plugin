@@ -9,10 +9,10 @@ type Prompts = Omit<PromptConfig, "extraParameters">;
 export interface RendererParameters {
   sandboxed: boolean;
   os: string | null;
-  maxLines: number;
-  maxCharacters: number;
-  defaultTimeoutSeconds: number;
-  exitGracePeriodSeconds: number;
+  maxLines?: number;
+  maxCharacters?: number;
+  defaultTimeoutSeconds?: number;
+  exitGracePeriodSeconds?: number;
   scriptLanguage: string;
 }
 
@@ -100,10 +100,18 @@ export class DescriptionRenderer {
     }
 
     templates.scriptLanguage = this.parameters.scriptLanguage;
-    templates.maxCharacters = this.parameters.maxCharacters.toString();
-    templates.maxLines = this.parameters.maxLines.toString();
-    templates.defaultTimeoutSeconds = this.parameters.defaultTimeoutSeconds.toString();
-    templates.exitGracePeriodSeconds = this.parameters.exitGracePeriodSeconds.toString();
+    if (this.parameters.maxCharacters !== undefined) {
+      templates.maxCharacters = this.parameters.maxCharacters.toString();
+    }
+    if (this.parameters.maxLines !== undefined) {
+      templates.maxLines = this.parameters.maxLines.toString();
+    }
+    if (this.parameters.defaultTimeoutSeconds !== undefined) {
+      templates.defaultTimeoutSeconds = this.parameters.defaultTimeoutSeconds.toString();
+    }
+    if (this.parameters.exitGracePeriodSeconds !== undefined) {
+      templates.exitGracePeriodSeconds = this.parameters.exitGracePeriodSeconds.toString();
+    }
 
     const rendered = (templates.main as () => string)();
     this.rendered = rendered;

@@ -106,4 +106,40 @@ describe("DescriptionRenderer", () => {
 
     expect(renderer.description).toBe("PRELUDE-world");
   });
+
+  it("should render with a v2-only parameter set", () => {
+    const renderer = new DescriptionRenderer(
+      undefined,
+      { sandboxed: true, os: "linux", scriptLanguage: "bash" },
+      {
+        sandbox: "",
+        prelude: "",
+        main: "{{ scriptLanguage }}/{{ sandboxed }}/{{ os }}",
+        rules: "",
+        osHint: "",
+        outputFormat: "",
+      },
+    );
+
+    expect(renderer.description).toBe("bash/true/linux");
+  });
+
+  it("should leave v1-only variables unset when parameters omit them", () => {
+    const v1OnlyTokens =
+      "{{ maxLines }}|{{ maxCharacters }}|{{ defaultTimeoutSeconds }}|{{ exitGracePeriodSeconds }}";
+    const renderer = new DescriptionRenderer(
+      undefined,
+      { sandboxed: false, os: null, scriptLanguage: "bash" },
+      {
+        sandbox: "",
+        prelude: "",
+        main: v1OnlyTokens,
+        rules: "",
+        osHint: "",
+        outputFormat: "",
+      },
+    );
+
+    expect(renderer.description).toBe(v1OnlyTokens);
+  });
 });
