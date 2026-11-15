@@ -146,6 +146,91 @@ The planned mitigation for this plugin is to add an option that compares the out
 
 There are no plans to add actual sandboxing in this project and there never will be — it is out of scope and better handled at the interpreter level.
 
+## opencode v2
+
+One package serves both opencode generations from a single entry point: the same npm package
+exposes the v1 `plugin` tuple and the v2 `plugins` entry. The v1 configuration documented
+above is unaffected — existing v1 users change nothing.
+
+### v2 Configuration
+
+opencode v2 passes plugin options through the `plugins` array instead of the v1 `plugin`
+tuple:
+
+```json5
+// opencode.jsonc
+{
+  "plugins": [
+    {
+      "package": "opencode-interpreters-plugin",
+      "options": {
+        "interpreters": {
+          "python": {
+            "interpreter": "python3"
+          },
+          "bash": {
+            "interpreter": "my-sandboxed-bash",
+            "sandboxed": true,
+            // the sandbox chdirs itself — keep the wrapper out of it
+            "changeDirectory": false,
+            "prompt": {
+              "afterSandbox": "The following packages are available: ...."
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+The `interpreters` map has the same shape as v1 minus three fields:
+
+| Property          | Default          | Description                                                                                                  |
+|-------------------|------------------|--------------------------------------------------------------------------------------------------------------|
+| `interpreter`     | —                | Interpreter command (shebang without `#!`), e.g., `python3`, `node`, `bash`.                                 |
+| `interpreterArgs` | `[]`             | Additional arguments passed to the interpreter.                                                              |
+| `env`             | `{}`             | Environment variables passed to the interpreter process.                                                     |
+| `scriptLanguage`  | interpreter key  | Name of the script language. Defaults to the interpreter map key.                                            |
+| `toolName`        | `scriptLanguage` | Effective tool name (used for override detection). Defaults to `scriptLanguage`.                             |
+| `os`              | host OS          | OS name shown in the tool description. Set to `null` to omit.                                                |
+| `sandboxed`       | `false`          | Whether the interpreter runs inside a sandbox. See the Security section.                                     |
+| `prompt`          | `{}`             | Prompt templates — same sub-fields as v1 (see "Prompt Templates" above).                                     |
+| `changeDirectory` | `true`           | Whether the generated wrapper `cd`s into the invocation workdir before running the interpreter.              |
+
+How v2 differs from v1:
+
+- **Dropped fields**: `outputLimit`, `defaultTimeoutSeconds`, and `exitGracePeriodSeconds`
+  are not accepted in v2 — opencode v2 handles output limits and timeouts natively.
+- **Shell override only**: an entry takes effect when its effective name (`toolName` falling
+  back to `scriptLanguage`) is `shell`, the built-in tool v2 overrides. Entries with any
+  other name are accepted but not wired — arbitrary interpreter tools are not yet supported.
+- **`changeDirectory`**: set it to `false` for sandboxed interpreters (bwrap, seatbelt) that
+  pass `--chdir` internally — the wrapper then leaves the working directory alone and the
+  sandbox honors it. The intended directory is always exported to the interpreter as
+  `OPENCODE_INTERPRETER_WORKDIR`.
+
+### v2 Permission Allow-Rule
+
+Each invocation replaces the model's script with a scanner-safe placeholder command — `true`
+with the script commented out — so the permission system only ever sees `true` as the shell
+resource. Add exactly this rule to the `permissions` array in `opencode.jsonc`:
+
+```json
+{ "action": "shell", "resource": "true", "effect": "allow" }
+```
+
+```jsonc
+{
+  "permissions": [
+    { "action": "shell", "resource": "true", "effect": "allow" }
+  ]
+}
+```
+
+Do not widen it to a wildcard: the rule grants the placeholder command `true` and nothing
+else. Rules are ordered and the last matching rule wins.
+
 ## License
 
 [MIT](./LICENSE)
