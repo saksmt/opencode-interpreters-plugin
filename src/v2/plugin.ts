@@ -1,0 +1,27 @@
+import type { Context } from "@opencode/plugin/promise/plugin";
+import { parseConfig } from "@/v2/config.ts";
+
+export async function setup(context: Context): Promise<void> {
+  const result = parseConfig(context.options);
+  if (!result.ok) {
+    // biome-ignore lint/suspicious/noConsole: v2 server has no toast surface; console.error is the only logging channel here
+    console.error(`opencode-interpreters-plugin: invalid configuration:\n${result.message}`);
+    return;
+  }
+  const shellTool = (await context.tool.list()).find((candidate) => candidate.name === "shell");
+  if (!shellTool) {
+    // biome-ignore lint/suspicious/noConsole: v2 server has no toast surface; console.error is the only logging channel here
+    console.error(`opencode-interpreters-plugin: built-in "shell" tool not found`);
+    return;
+  }
+  for (const entry of result.interpreters) {
+    const name = entry.toolName ?? entry.scriptLanguage;
+    if (name !== "shell") {
+      // biome-ignore lint/suspicious/noConsole: v2 server has no toast surface; console.error is the only logging channel here
+      console.error(
+        `opencode-interpreters-plugin: arbitrary interpreter "${name}" is not supported on v2 yet; ignoring`,
+      );
+    }
+    // wire the shell hook and description rewrite here
+  }
+}
