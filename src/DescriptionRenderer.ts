@@ -20,17 +20,21 @@ function titleCase(str: string): string {
   return str.slice(0, 1).toUpperCase() + str.slice(1);
 }
 
-export const DEFAULT_PROMPTS = {
-  ...defaultPluginPrompts,
-  ...Object.fromEntries([
-    ...Object.keys(defaultPluginPrompts)
-      .map(titleCase)
-      .flatMap((it) => [`before${it}`, `after${it}`])
-      .map((it) => [it, ""]),
-    ["before", ""],
-    ["after", ""],
-  ]),
-};
+export function defaultPromptsFrom(prompts: Record<string, string>): Record<string, string> {
+  return {
+    ...prompts,
+    ...Object.fromEntries([
+      ...Object.keys(prompts)
+        .map(titleCase)
+        .flatMap((it) => [`before${it}`, `after${it}`])
+        .map((it) => [it, ""]),
+      ["before", ""],
+      ["after", ""],
+    ]),
+  };
+}
+
+export const DEFAULT_PROMPTS = defaultPromptsFrom(defaultPluginPrompts);
 
 export class DescriptionRenderer {
   private readonly extraParameters: Record<string, string>;

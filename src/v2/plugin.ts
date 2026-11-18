@@ -1,5 +1,6 @@
 import type { Context } from "@opencode/plugin/promise/plugin";
 import { parseConfig } from "@/v2/config.ts";
+import { registerDescriptionRewrite } from "@/v2/description.ts";
 
 export async function setup(context: Context): Promise<void> {
   const result = parseConfig(context.options);
@@ -21,7 +22,9 @@ export async function setup(context: Context): Promise<void> {
       console.error(
         `opencode-interpreters-plugin: arbitrary interpreter "${name}" is not supported on v2 yet; ignoring`,
       );
+      continue;
     }
-    // wire the shell hook and description rewrite here
+    registerDescriptionRewrite(context, entry);
+    // wire the shell execution hook here
   }
 }
