@@ -1,5 +1,6 @@
 import process from "node:process";
 import type { Context } from "@opencode/plugin/promise/plugin";
+import type { Registration } from "@opencode/plugin/promise/registration";
 import { DescriptionRenderer, defaultPromptsFrom } from "@/DescriptionRenderer.ts";
 import type { InterpreterDefinitionV2 } from "@/InterpreterDefinition.ts";
 import * as v2Prompts from "@/v2/prompts/index.ts";
@@ -18,9 +19,12 @@ export function renderDescription(entry: InterpreterDefinitionV2): string {
   ).description;
 }
 
-export function registerDescriptionRewrite(context: Context, entry: InterpreterDefinitionV2): void {
+export function registerDescriptionRewrite(
+  context: Context,
+  entry: InterpreterDefinitionV2,
+): Promise<Registration> {
   const description = renderDescription(entry);
-  context.session.hook("context", (event) => {
+  return context.session.hook("context", (event) => {
     if (event.tools.shell) {
       event.tools.shell.description = description;
     }
