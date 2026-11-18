@@ -43,7 +43,7 @@ export class InterpreterToolExecutor {
     const processBuilder = ProcessBuilder(props.interpreter, props.interpreterArgs)
       .withEnv(props.env)
       .withPwd(ctx.directory)
-      .shutdownTimeout(props.exitGracePeriodSeconds)
+      .shutdownTimeout(Millis.fromSeconds(props.exitGracePeriodSeconds))
       .bindStdin(true);
     return new InterpreterToolExecutor(
       logger,

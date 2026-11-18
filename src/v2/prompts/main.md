@@ -3,4 +3,5 @@
 {{ rules }}
 {{ sandbox }}
 {{ osHint }}
+{{ executionOptions }}
 {{ after }}

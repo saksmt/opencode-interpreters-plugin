@@ -1,5 +1,4 @@
 import type { PluginInput, ToolContext as PluginToolContext } from "@opencode-ai/plugin";
-// biome-ignore lint/correctness/noUndeclaredDependencies: would not be needed if it's gone from opencode
 import { Effect } from "effect";
 import type { AbsolutePath } from "@/SessionFs.ts";
 

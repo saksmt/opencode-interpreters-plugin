@@ -66,6 +66,7 @@ The plugin accepts an object from interpreter name to it's configuration:
 | `outputLimit.lines`      | `700`           | Maximum output lines before truncation (head/tail with full output in a file).                                                                                                                                                                                                                  |
 | `outputLimit.characters` | `40000`         | Maximum output characters before truncation (head/tail with full output in a file).                                                                                                                                                                                                             |
 | `defaultTimeoutSeconds`  | `600`           | Default execution timeout in seconds.                                                                                                                                                                                                                                                           |
+| `maxTimeoutSeconds`      | —               | Ceiling on the `timeout` argument the model may request, in seconds. No ceiling when unset. |
 | `exitGracePeriodSeconds` | `30`            | Grace period in seconds between SIGTERM and SIGKILL on timeout.                                                                                                                                                                                                                                 |
 
 ### Prompt Templates
@@ -74,7 +75,7 @@ The `prompt` config controls the tool description shown to the LLM. Each sub-fie
 
 Template resolution starts at `main` — it is the entry point and the only field that is truly required. Overriding `main` replaces the entire description; all other fields only affect parts of it.
 
-Template names: `main` (the full description body), `prelude` (inserted near the top), `rules` (injected into system rules), `sandbox` (shown when sandboxing is enabled), `osHint` (mentions the OS), `outputFormat` (describes output truncation behavior).
+Template names: `main` (the full description body), `prelude` (inserted near the top), `rules` (injected into system rules), `sandbox` (shown when sandboxing is enabled), `osHint` (mentions the OS), `outputFormat` (v1 only — describes output truncation behavior), `executionOptions` (v2 only — describes the `timeout` and `background` arguments).
 
 Template "hooks" (`beforeXxx`/`afterXxx`) inject text before/after each template — e.g., `beforeSandbox`, `afterSandbox`.
 
@@ -168,7 +169,7 @@ tuple:
           "python": {
             "interpreter": "python3"
           },
-          "bash": {
+          "shell": {
             "interpreter": "my-sandboxed-bash",
             "sandboxed": true,
             // the sandbox chdirs itself — keep the wrapper out of it
@@ -195,7 +196,7 @@ The `interpreters` map has the same shape as v1 minus three fields:
 | `toolName`        | `scriptLanguage` | Effective tool name (used for override detection). Defaults to `scriptLanguage`.                             |
 | `os`              | host OS          | OS name shown in the tool description. Set to `null` to omit.                                                |
 | `sandboxed`       | `false`          | Whether the interpreter runs inside a sandbox. See the Security section.                                     |
-| `prompt`          | `{}`             | Prompt templates — same sub-fields as v1 (see "Prompt Templates" above).                                     |
+| `prompt`          | `{}`             | Prompt templates — same sub-fields as v1, except `outputFormat` is replaced by `executionOptions` (see "Prompt Templates" above). |
 | `changeDirectory` | `true`           | Whether the generated wrapper `cd`s into the invocation workdir before running the interpreter.              |
 
 How v2 differs from v1:
@@ -205,6 +206,8 @@ How v2 differs from v1:
 - **Shell override only**: an entry takes effect when its effective name (`toolName` falling
   back to `scriptLanguage`) is `shell`, the built-in tool v2 overrides. Entries with any
   other name are accepted but not wired — arbitrary interpreter tools are not yet supported.
+  This is a v2-only difference: v1's built-in tool was named `bash`, so a v1 config keys the
+  override `bash`, while a v2 config must key it `shell`.
 - **`changeDirectory`**: set it to `false` for sandboxed interpreters (bwrap, seatbelt) that
   pass `--chdir` internally — the wrapper then leaves the working directory alone and the
   sandbox honors it. The intended directory is always exported to the interpreter as

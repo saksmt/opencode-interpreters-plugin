@@ -67,7 +67,17 @@ export const InterpreterDefinitionV2 = zod.object({
         "NOTE: This is specifically for interpreter, hence on the plugin level, not on the tool level (i.e not controlled by LLM)",
       ].join("\n"),
     ),
-  prompt: BasePrompt.prefault({}).describe("Tool description configuration"),
+  prompt: BasePrompt.extend({
+    //
+    beforeExecutionOptions: zod.string().optional(),
+    executionOptions: zod
+      .string()
+      .optional()
+      .describe("Override the executionOptions template, see ./v2/prompts/_execution-options.md"),
+    afterExecutionOptions: zod.string().optional(),
+  })
+    .prefault({})
+    .describe("Tool description configuration"),
   changeDirectory: zod.boolean().default(true),
 });
 export type InterpreterDefinitionV2 = zod.infer<typeof InterpreterDefinitionV2>;
@@ -94,6 +104,13 @@ export const InterpreterDefinition = InterpreterDefinitionV2.extend({
     .default(DEFAULT_TIMEOUT_SECONDS)
     .describe(
       `Default timeout for tool execution in seconds, if not specified, defaults to ${DEFAULT_TIMEOUT_SECONDS} seconds`,
+    ),
+  maxTimeoutSeconds: zod
+    .number()
+    .check(zod.positive())
+    .optional()
+    .describe(
+      "Maximum timeout in seconds the model may request via the `timeout` argument; no ceiling when unset",
     ),
   exitGracePeriodSeconds: zod
     .number()

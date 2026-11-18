@@ -46,6 +46,14 @@ flake.nix         # Nix dev shell
 - **Path aliases**: `@/` maps to `./src/` via tsconfig `paths`. Works in source files and Bun test runner.
 - **Import style**: `import type { Foo }` must be a **separate statement** from value imports. Never use inline `import { type Foo }`.
 
+## Dependency constraints
+
+- `effect` is a direct dependency pinned to `4.0.0-beta.83`, matching `@opencode-ai/plugin` (and
+  opencode v1). The v1 entrypoint imports `effect` directly (`src/opencode-types.ts`). Do not add a
+  dependency that hoists a different `effect` version — notably the v2 SDK `@opencode/plugin`, which
+  needs `4.1.0` — it silently breaks the v1 shell override at runtime. If v2 ever needs `effect` at
+  runtime, split the v1/v2 entrypoints into separate bundles.
+
 ## Agent Rules
 
 - **Do not modify `biome.jsonc` or `biome-all.jsonc`** without explicit user instruction. These files define the project's linting and formatting configuration and should only change when the user explicitly requests it.

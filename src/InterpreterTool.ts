@@ -30,7 +30,7 @@ export class InterpreterTool {
     private readonly descriptionRenderer: DescriptionRenderer,
     private readonly scriptLanguage: string,
     private readonly toolName: string,
-    private readonly defaultTimeoutSeconds: number,
+    private readonly timeout: { default: number; max: number | undefined },
   ) {}
 
   static create(
@@ -44,13 +44,10 @@ export class InterpreterTool {
     const renderer = DescriptionRenderer.default(props);
     const executor = InterpreterToolExecutor.create(logger, ctx, sessionFs.withRealm(toolName), props);
 
-    return new InterpreterTool(
-      executor,
-      renderer,
-      props.scriptLanguage,
-      toolName,
-      props.defaultTimeoutSeconds,
-    );
+    return new InterpreterTool(executor, renderer, props.scriptLanguage, toolName, {
+      default: props.defaultTimeoutSeconds,
+      max: props.maxTimeoutSeconds,
+    });
   }
 
   get toolDefinition(): ToolDefinition {
@@ -61,9 +58,9 @@ export class InterpreterTool {
         description: tool.schema.string().describe("Short 5-10 word description of what script does"),
         timeout: tool.schema
           .number()
-          .default(this.defaultTimeoutSeconds)
+          .default(this.timeout.default)
           .optional()
-          .describe("Script execution timeout in seconds, default is 300"),
+          .describe(this.timeoutDescription),
         capture: tool.schema
           .enum(["stdout", "stderr", "both"])
           .default("stdout")
@@ -75,11 +72,25 @@ export class InterpreterTool {
           args.script,
           args.description,
           // zod is not applied properly for some reason, so we get undefined here if using only "default"
-          args.timeout ?? this.defaultTimeoutSeconds,
+          this.resolveTimeout(args.timeout),
           args.capture ?? "stdout",
           ToolContext.promisify(context),
         ),
     });
+  }
+
+  private get timeoutDescription(): string {
+    const max = this.timeout.max;
+    return (
+      `Script execution timeout in seconds, default is ${this.timeout.default}` +
+      (max === undefined ? "" : `, maximum is ${max}`)
+    );
+  }
+
+  private resolveTimeout(timeout: number | undefined): number {
+    const requested = timeout ?? this.timeout.default;
+    const max = this.timeout.max;
+    return max === undefined ? requested : Math.min(requested, max);
   }
 
   get toolExecuteBeforeHook(): Required<Hooks>["tool.execute.before"] {

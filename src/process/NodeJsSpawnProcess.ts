@@ -48,6 +48,7 @@ export class NodeJsSpawnProcess implements Process {
               setTimeout(this.settings.timeout, {
                 type: "timeout",
               }),
+              "SIGTERM",
             ),
           ]),
       this.exclusiveFinalizer((resolve) => {
@@ -207,7 +208,7 @@ export class NodeJsSpawnProcess implements Process {
     }
     this.finalizing = true;
     if (kill) {
-      await this.stop();
+      await this.stop(kill);
     }
     await this.finished;
     return resultValue;
