@@ -1,6 +1,7 @@
 import type { Context } from "@opencode/plugin/promise/plugin";
 import { parseConfig } from "@/v2/config.ts";
 import { registerDescriptionRewrite } from "@/v2/description.ts";
+import { registerShellOverride } from "@/v2/shell-override.ts";
 
 export async function setup(context: Context): Promise<void> {
   const result = parseConfig(context.options);
@@ -15,16 +16,18 @@ export async function setup(context: Context): Promise<void> {
     console.error(`opencode-interpreters-plugin: built-in "shell" tool not found`);
     return;
   }
+  const shellOverrideRegistrations: Promise<void>[] = [];
   for (const entry of result.interpreters) {
     const name = entry.toolName ?? entry.scriptLanguage;
-    if (name !== "shell") {
-      // biome-ignore lint/suspicious/noConsole: v2 server has no toast surface; console.error is the only logging channel here
-      console.error(
-        `opencode-interpreters-plugin: arbitrary interpreter "${name}" is not supported on v2 yet; ignoring`,
-      );
-      continue;
+    if (name === "shell") {
+      shellOverrideRegistrations.push(registerShellOverride(context, entry));
+      registerDescriptionRewrite(context, entry);
+      break;
     }
-    registerDescriptionRewrite(context, entry);
-    // wire the shell execution hook here
+    // biome-ignore lint/suspicious/noConsole: v2 server has no toast surface; console.error is the only logging channel here
+    console.error(
+      `opencode-interpreters-plugin: arbitrary interpreter "${name}" is not supported on v2 yet; ignoring`,
+    );
   }
+  await Promise.all(shellOverrideRegistrations);
 }
