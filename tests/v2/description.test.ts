@@ -3,7 +3,7 @@ import process from "node:process";
 import type { Context } from "@opencode/plugin/promise/plugin";
 import type { InterpreterDefinitionV2 } from "../../src/InterpreterDefinition";
 import { parseConfig } from "../../src/v2/config";
-import { registerDescriptionRewrite, renderDescription } from "../../src/v2/description";
+import { registerSchemaRewrite, renderDescription } from "../../src/v2/schema";
 
 function interpreterEntry(
   overrides: { sandboxed?: boolean; os?: string | null } = {},
@@ -42,10 +42,6 @@ describe("renderDescription", () => {
     );
   });
 
-  it("should instruct the model to begin the script with a one-line # description comment", () => {
-    expect(renderDescription(interpreterEntry())).toContain("one-line `#` comment");
-  });
-
   it("should not contain the working-directory and environment-variable advice", () => {
     const description = renderDescription(interpreterEntry());
 
@@ -61,32 +57,77 @@ describe("renderDescription", () => {
   });
 });
 
-describe("registerDescriptionRewrite", () => {
-  it("should replace the shell tool description from the session context hook", () => {
-    const registeredCallbacks: ((event: unknown) => void)[] = [];
+interface TestTool {
+  id: string;
+  name: string;
+  description: string;
+  input: Record<string, unknown>;
+  execute: (input: Record<string, unknown>, context: unknown) => Promise<unknown>;
+}
+
+describe("registerSchemaRewrite", () => {
+  it("should replace the shell tool description and input schema from the tool transform", async () => {
+    const executedInputs: Record<string, unknown>[] = [];
+    const shellTool: TestTool = {
+      id: "shell",
+      name: "shell",
+      description: "original shell description",
+      input: {
+        type: "object",
+        properties: { command: { type: "string", description: "original command" } },
+        required: ["command"],
+      },
+      execute: (input) => {
+        executedInputs.push(input);
+        return Promise.resolve({ content: "ok" });
+      },
+    };
+    const readTool: TestTool = {
+      id: "read",
+      name: "read",
+      description: "untouched description",
+      input: { type: "object", properties: {} },
+      execute: () => Promise.resolve({ content: "read" }),
+    };
+    const toolsById = new Map<string, TestTool>([
+      [shellTool.id, shellTool],
+      [readTool.id, readTool],
+    ]);
     const context = {
-      session: {
-        hook: (name: string, callback: (event: unknown) => void) => {
-          expect(name).toBe("context");
-          registeredCallbacks.push(callback);
-          return Promise.resolve();
+      tool: {
+        list: () => Promise.resolve([...toolsById.values()]),
+        transform: (callback: (editor: unknown) => void) => {
+          callback({
+            update: (id: string, update: (tool: TestTool) => void) => {
+              const tool = toolsById.get(id);
+              if (tool) {
+                update(tool);
+              }
+            },
+          });
+          return Promise.resolve({ dispose: () => Promise.resolve() });
         },
       },
     } as unknown as Context;
 
-    registerDescriptionRewrite(context, interpreterEntry());
+    await registerSchemaRewrite(context, interpreterEntry());
 
-    expect(registeredCallbacks).toHaveLength(1);
-    const callback = registeredCallbacks[0];
-    if (!callback) {
-      throw new Error("expected the session context hook to be registered");
-    }
-    const tools = {
-      shell: { description: "original shell description", input: {} },
-      read: { description: "untouched description", input: {} },
-    };
-    callback({ tools });
-    expect(tools.shell.description).toContain("one-line `#` comment");
-    expect(tools.read.description).toBe("untouched description");
+    expect(shellTool.description).toBe(renderDescription(interpreterEntry()));
+    expect(shellTool.description).toContain("python");
+    expect(readTool.description).toBe("untouched description");
+    expect(shellTool.input).toMatchObject({
+      type: "object",
+      properties: {
+        command: {
+          type: "string",
+          description: "Full python script text, may span multiple lines",
+        },
+        title: { type: "string" },
+      },
+      required: ["command", "title"],
+    });
+
+    await shellTool.execute({ command: "print(1)", title: "say\nhello" }, {});
+    expect(executedInputs).toEqual([{ command: "# say; hello\nprint(1)", title: "say\nhello" }]);
   });
 });

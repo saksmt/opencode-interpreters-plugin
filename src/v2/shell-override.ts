@@ -22,9 +22,14 @@ export function buildPlaceholder(script: string, scriptLanguage: string): string
   const firstLineIsComment = LEADING_COMMENT_PATTERN.test(firstLine);
   const title = firstLineIsComment
     ? firstLine.replace(LEADING_COMMENT_PATTERN, "").trimStart()
-    : `misbehaving model ${scriptLanguage} script`;
+    : `unnamed ${scriptLanguage} script`;
   const scriptLines = firstLineIsComment ? rest : [firstLine, ...rest];
-  const placeholderLines = [`# ${title}`, "true", ...scriptLines.map((line) => `# ${line}`)];
+  const placeholderLines = [
+    `# ${title}`,
+    ":",
+    "# original command (executed):",
+    ...scriptLines.map((line) => `# ${line}`),
+  ];
   return `${placeholderLines.join("\n")}\n`;
 }
 

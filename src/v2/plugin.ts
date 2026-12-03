@@ -1,6 +1,6 @@
 import type { Context } from "@opencode/plugin/promise/plugin";
 import { parseConfig } from "@/v2/config.ts";
-import { registerDescriptionRewrite } from "@/v2/description.ts";
+import { registerSchemaRewrite } from "@/v2/schema.ts";
 import { registerShellOverride } from "@/v2/shell-override.ts";
 
 export async function setup(context: Context): Promise<void> {
@@ -16,12 +16,12 @@ export async function setup(context: Context): Promise<void> {
     console.error(`opencode-interpreters-plugin: built-in "shell" tool not found`);
     return;
   }
-  const registrationPromises: Promise<unknown>[] = [];
+  const registrationPromises: Promise<void>[] = [];
   for (const entry of result.interpreters) {
     const name = entry.toolName ?? entry.scriptLanguage;
     if (name === "shell") {
+      registrationPromises.push(registerSchemaRewrite(context, entry));
       registrationPromises.push(registerShellOverride(context, entry));
-      registrationPromises.push(registerDescriptionRewrite(context, entry));
       break;
     }
     // biome-ignore lint/suspicious/noConsole: v2 server has no toast surface; console.error is the only logging channel here
