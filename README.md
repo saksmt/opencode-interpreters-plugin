@@ -130,6 +130,8 @@ This plugin does **not** provide sandboxing. It is a thin layer between opencode
 
 The `sandboxed` property only controls the description shown to the LLM. Setting it to `true` without actually running the interpreter in a sandbox gives the LLM a false sense of confinement. Conversely, leaving it `false` while using a sandboxed interpreter causes the LLM to assume it has unrestricted access.
 
+**IMPORTANT**: If you are using opencode v2 and care about security - disable automations now. They bypass all the hooks and are executed directly in opencode process.
+
 **Symlink escapes are possible** if not handled by the sandboxed interpreter specifically. For example:
 
 - Call this tool with `ln -s ~/.ssh/id_rsa ./key`
