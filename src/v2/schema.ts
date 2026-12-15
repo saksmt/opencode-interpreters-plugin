@@ -18,51 +18,85 @@ export function renderDescription(entry: InterpreterDefinitionV2): string {
   ).description;
 }
 
-async function effectSchemaToJsonSchema(input: unknown): Promise<Record<string, unknown>> {
+async function effectSchemaToJsonSchemaConverter(): Promise<(input: unknown) => Record<string, unknown>> {
   // hack to avoid actual dependency on it
   // if there is a direct dependency v1 breaks
   const pkg = "effect";
   const effect = await import(pkg);
 
-  return (effect.JSONSchema?.make?.(input) ?? effect.Schema?.toJsonSchemaDocument?.(input)?.schema) as Record<
-    string,
-    unknown
-  >;
+  return (input) =>
+    (effect.JSONSchema?.make?.(input) ?? effect.Schema?.toJsonSchemaDocument?.(input)?.schema) as Record<
+      string,
+      unknown
+    >;
+}
+
+function schemaUpdater(
+  baseSchema: object,
+  schemaConverter: (input: unknown) => Record<string, unknown>,
+): (additionalProperties: Record<string, unknown>, additionalRequired: string[]) => Record<string, unknown> {
+  const isEffectSchema = "ast" in baseSchema;
+  const originalInputSchema = isEffectSchema
+    ? schemaConverter(baseSchema)
+    : (baseSchema as Record<string, unknown>);
+  const originalProperties = (originalInputSchema.properties as Record<string, unknown>) ?? {};
+  const originalRequiredFields = (originalInputSchema.required as string[]) ?? [];
+
+  return (additionalProperties, additionalRequired) => ({
+    ...originalInputSchema,
+    properties: {
+      ...originalProperties,
+      ...additionalProperties,
+    },
+    required: [...new Set([...originalRequiredFields, ...additionalRequired])],
+  });
 }
 
 export async function registerSchemaRewrite(context: Context, entry: InterpreterDefinitionV2): Promise<void> {
-  const original = (await context.tool.list()).find((it) => it.id === "shell");
-  if (original === null || original === undefined) {
-    return;
-  }
   const description = renderDescription(entry);
-
-  const isEffectSchema = "ast" in original.input;
-  const originalInputSchema = isEffectSchema
-    ? await effectSchemaToJsonSchema(original.input)
-    : (original.input as Record<string, unknown>);
-  const originalProperties = originalInputSchema.properties as Record<string, unknown>;
-  const originalRequiredFields = originalInputSchema.required as string[];
+  const schemaConverter = await effectSchemaToJsonSchemaConverter();
 
   await context.tool.transform((editor) => {
+    const original = editor.get("shell");
+    if (original === null || original === undefined) {
+      return;
+    }
+
+    const propertyOverrides = {
+      command: {
+        type: "string",
+        description: `Full ${entry.scriptLanguage} script text, may span multiple lines`,
+      },
+      title: {
+        type: "string",
+        description: "One-line description of what the script does. Required",
+      },
+    };
+    const extraRequired = ["title"];
+    const updateToolInput = schemaUpdater(original.input, schemaConverter);
+    const codemode = original.options?.codemode;
+    const updateCodemodeInput =
+      typeof codemode === "object"
+        ? schemaUpdater(codemode.input as object, schemaConverter)
+        : () => {
+            throw new Error("should not happen");
+          };
+
     editor.update("shell", (tool) => {
       tool.description = description;
 
-      tool.input = {
-        ...originalInputSchema,
-        properties: {
-          ...originalProperties,
-          command: {
-            type: "string",
-            description: `Full ${entry.scriptLanguage} script text, may span multiple lines`,
+      tool.input = updateToolInput(propertyOverrides, extraRequired);
+
+      if (typeof tool.options?.codemode === "object") {
+        tool.options = {
+          ...tool.options,
+          codemode: {
+            ...tool.options.codemode,
+            description,
+            input: updateCodemodeInput(propertyOverrides, extraRequired),
           },
-          title: {
-            type: "string",
-            description: "One-line description of what the script does. Required",
-          },
-        },
-        required: [...new Set([...originalRequiredFields, "title"])],
-      };
+        };
+      }
 
       const run = tool.execute;
       tool.execute = (rawInput, ctx) => {
