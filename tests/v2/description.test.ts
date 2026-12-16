@@ -98,6 +98,7 @@ describe("registerSchemaRewrite", () => {
         list: () => Promise.resolve([...toolsById.values()]),
         transform: (callback: (editor: unknown) => void) => {
           callback({
+            get: (id: string) => toolsById.get(id),
             update: (id: string, update: (tool: TestTool) => void) => {
               const tool = toolsById.get(id);
               if (tool) {
