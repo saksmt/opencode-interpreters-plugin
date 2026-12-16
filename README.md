@@ -49,6 +49,18 @@ Add the plugin name to your `opencode.jsonc` under the `plugin` key. To pin a ve
 
 Pinning versions is useful for security — verify a version is safe, then stay on it until you need a new feature, with no unexpected surprises from auto-updates.
 
+With Nix the equivalent pin is the flake input itself — pin it to a specific reviewed commit:
+
+```nix
+{
+  inputs.opencode-interpreters-plugin.url = "github:saksmt/opencode-interpreters-plugin/<commit>";
+}
+```
+
+Apply `inputs.opencode-interpreters-plugin.overlays.default` to `nixpkgs.overlays` and reference
+`pkgs.opencode-interpreters-plugin` as the local plugin directory. See the Nix section below for
+the full build and consumption workflow.
+
 The plugin accepts an object from interpreter name to it's configuration:
 
 ### Configuration Properties
@@ -145,6 +157,10 @@ This is possible when:
 
 The planned mitigation for this plugin is to add an option that compares the output of `find -type l` before and after execution and either removes new symlinks or flags them explicitly, preventing this class of issue.
 
+Installing any plugin from a flake pinned to a reviewed commit is the most secure installation
+method: the source is immutable and pinned, with no auto-updates. When installing from npm
+instead, pin a specific version only after verifying it.
+
 ### Out of Scope
 
 There are no plans to add actual sandboxing in this project and there never will be — it is out of scope and better handled at the interpreter level.
@@ -235,6 +251,109 @@ resource. Add exactly this rule to the `permissions` array in `opencode.jsonc`:
 
 Do not widen it to a wildcard: the rule grants the placeholder command `true` and nothing
 else. Rules are ordered and the last matching rule wins.
+
+## Nix
+
+The flake ships the plugin as a package and as a default overlay. The built package is consumed
+as an opencode **local plugin directory** — this repository has no OpenCode
+NixOS/home-manager module, and the Nix package is not installed through OpenCode's npm
+installer.
+
+### Building the package
+
+```bash
+nix build .#opencode-interpreters-plugin
+```
+
+This creates a `./result` symlink to the store path. To get the store path without a symlink,
+use `nix build --no-link --print-out-paths .#opencode-interpreters-plugin`. The output directory
+carries the manifest (`package.json`, whose `./server` export points at `dist/index.js`),
+`bun.lock` (provenance only — nothing reads it at runtime), and `dist/index.js`. The runtime
+closure contains only the package itself: it has no Node.js or Bun runtime dependency, because
+execution runs on the OpenCode host runtime.
+
+### Applying the overlay
+
+Add the flake as an input and apply its default overlay — `pkgs.opencode-interpreters-plugin`
+is then built from your package set's stdenv, system, and Bun:
+
+```nix
+{
+  inputs.opencode-interpreters-plugin.url = "github:saksmt/opencode-interpreters-plugin/<commit>";
+
+  outputs = { self, nixpkgs, opencode-interpreters-plugin, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = [ opencode-interpreters-plugin.overlays.default ];
+      };
+    in {
+      packages.${system}.default = pkgs.opencode-interpreters-plugin;
+    };
+}
+```
+
+Inside a module the same application is
+`nixpkgs.overlays = [ inputs.opencode-interpreters-plugin.overlays.default ];`.
+
+### Consuming as a local plugin directory
+
+The built store path (`/nix/store/...-opencode-interpreters-plugin`) is a local plugin
+directory — pass it as the plugin location together with an options object, exactly like the
+npm package name:
+
+opencode v1 (`plugin` tuple):
+
+```json5
+// opencode.jsonc
+{
+  "plugin": [
+    ["/nix/store/...-opencode-interpreters-plugin", {
+      "interpreters": {
+        "python": {
+          "interpreter": "python3"
+        }
+      }
+    }]
+  ]
+}
+```
+
+opencode v2 (`plugins` entry):
+
+```json5
+// opencode.jsonc
+{
+  "plugins": [
+    {
+      "package": "/nix/store/...-opencode-interpreters-plugin",
+      "options": {
+        "interpreters": {
+          "python": {
+            "interpreter": "python3"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+When generating the configuration from Nix, `package` may instead be the overlay attribute
+serialized by Nix (e.g. `"${pkgs.opencode-interpreters-plugin}"`), which resolves to the same
+store path.
+
+### Dependency hash
+
+`defaultBunDepsHash` in `nix/package.nix` is the fixed-output hash of the locked dependency
+install, pinned to the flake's Bun. Maintainers refresh it from the hash mismatch Nix reports
+when `bun.lock` or the pinned Bun changes. Consumers whose nixpkgs provides a different Bun
+override it:
+
+```nix
+pkgs.opencode-interpreters-plugin.override { bunDepsHash = "sha256-..."; }
+```
 
 ## License
 

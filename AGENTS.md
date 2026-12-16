@@ -4,6 +4,7 @@
 - Runtime: Bun
 - Language: TypeScript (strict)
 - Linting/Formatting: Biome
+- Packaging: Nix flake package output and default overlay (local plugin directory)
 
 ## Build Commands
 ```bash
@@ -37,7 +38,8 @@ tsconfig.json     # TypeScript config
 biome-all.jsonc   # Enables ALL rules at "error" (except nursery)
 biome.jsonc       # Extends biome-all.jsonc, disables/tunes rules per project
 CODE_STYLE.md     # Code style guide (read before writing code)
-flake.nix         # Nix dev shell
+flake.nix         # Nix package, overlay, and dev shell
+nix/package.nix   # Package derivation and default bunDepsHash
 ```
 
 ## Conventions
